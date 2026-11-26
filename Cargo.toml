@@ -4,4 +4,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+serde = "1.0.229"
 wincode = { version = "0.6.3", features = ["derive"] }
