@@ -1,12 +1,11 @@
-use crate::codec::Types;
-use crate::{codec::ToType, logfile::LogFileEntry};
-use crate::keydir::KeyDir;
-use std::{collections::HashMap, fs::OpenOptions, io::{Read, Seek}};
-
 mod codec;
+mod errors;
 mod keydir;
 mod logfile;
 mod writer;
+
+use std::fs::OpenOptions;
+use std::io::{Read, Seek};
 
 pub struct DCask {
     pub writer: writer::Writer,
@@ -14,34 +13,43 @@ pub struct DCask {
 }
 
 impl DCask {
-    pub fn new(name: &str) -> DCask {
-        let keydir = KeyDir {
-            index: HashMap::new(),
-        };
+    pub fn new(name: &str) -> Result<DCask, errors::DCaskErr> {
         let file = OpenOptions::new()
-            .truncate(true)
+            .append(true)
             .read(true)
             .write(true)
             .create(true)
             .open(name)
             .unwrap();
+        let keydir = keydir::KeyDir::new(&file).map_err(|err| errors::DCaskErr {
+            kind: errors::DCaskKind::KeyDirErr(err),
+        })?;
         let writer = writer::Writer {
             active_data_file: file,
         };
-        DCask { writer, keydir }
+        Ok(DCask { writer, keydir })
     }
-    pub fn set<T: ToType>(&mut self, key: &str, value: T) {
-        self.writer.set(key, value.to_type(), &mut self.keydir);
+    pub fn set<T: codec::ToType>(&mut self, key: &str, value: T) -> Result<(), errors::DCaskErr> {
+        self.writer
+            .set(key, value.to_type(), &mut self.keydir)
+            .map_err(|err| errors::DCaskErr {
+                kind: errors::DCaskKind::WriterErr(err),
+            })?;
+        Ok(())
     }
-    pub fn get(&mut self, key: &str) -> Option<Types> {
-        let index = self.keydir.get(key);
+    pub fn get(&mut self, key: &str) -> Result<Option<codec::Types>, errors::DCaskErr> {
+        let index = self.keydir.get(key).map_err(|err| errors::DCaskErr {
+            kind: errors::DCaskKind::KeyDirErr(err),
+        })?;
         let offset = index.offset;
-        let len = index.len;
+        let len = index.len as usize;
         let mut buf = vec![0; len];
-        self.writer.active_data_file.seek(std::io::SeekFrom::Start(offset as u64)).unwrap();
+        self.writer
+            .active_data_file
+            .seek(std::io::SeekFrom::Start(offset as u64))
+            .unwrap();
         self.writer.active_data_file.read(&mut buf).unwrap();
-        let value: LogFileEntry = wincode::deserialize(&buf).unwrap();
-        value.value
-        
+        let value: logfile::LogFileEntry = wincode::deserialize(&buf).unwrap();
+        Ok(value.value)
     }
 }

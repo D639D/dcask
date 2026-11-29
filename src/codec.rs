@@ -31,32 +31,3 @@ impl ToType for String {
         Types::Text(self)
     }
 }
-
-pub trait EncodeValue {
-    type Output;
-    fn encode_value(self) -> Self::Output;
-}
-impl EncodeValue for i32 {
-    type Output = [u8; 4];
-    fn encode_value(self) -> Self::Output {
-        self.to_le_bytes()
-    }
-}
-impl EncodeValue for f64 {
-    type Output = [u8; 8];
-    fn encode_value(self) -> Self::Output {
-        self.to_le_bytes()
-    }
-}
-impl EncodeValue for bool {
-    type Output = u8;
-    fn encode_value(self) -> Self::Output {
-        self as u8
-    }
-}
-impl EncodeValue for String {
-    type Output = Vec<u8>;
-    fn encode_value(self) -> Self::Output {
-        self.as_bytes().to_vec()
-    }
-}

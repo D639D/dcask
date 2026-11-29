@@ -1,8 +1,10 @@
-use std::{fs::File, io::Seek};
-
 use crate::codec::Types;
-use wincode::{SchemaRead, SchemaWrite};
+
+use crate::errors::{LogFileErr, LogFileKind};
+use std::fs::File;
 use std::io::BufReader;
+use std::io::Seek;
+use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(SchemaRead, SchemaWrite, Debug)]
 pub struct LogFileEntry {
@@ -11,24 +13,43 @@ pub struct LogFileEntry {
 }
 #[derive(Debug, SchemaRead, SchemaWrite)]
 pub struct LogFileIndex {
-    pub offset: usize,
-    pub len: usize
+    pub offset: u64,
+    pub len: u64,
 }
 
-pub struct LogFileIter {
-   reader: BufReader<File> 
+pub struct LogFileIter<'a> {
+    pub reader: BufReader<&'a File>,
 }
 
-impl Iterator for LogFileIter {
-    type Item = LogFileEntry;
+impl<'a> Iterator for LogFileIter<'a> {
+    type Item = Result<(LogFileEntry, LogFileIndex), LogFileErr>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        match wincode::deserialize_from::<LogFileEntry>(&mut self.reader) {
-            
-            Ok(log_file_entry) => {
-                Some(log_file_entry)
+        self.try_next().transpose()
+    }
+}
+
+impl<'a> LogFileIter<'a> {
+    fn try_next(&mut self) -> Result<Option<(LogFileEntry, LogFileIndex)>, LogFileErr> {
+        let offset = self.get_pos()?;
+        let entry = wincode::deserialize_from::<LogFileEntry>(&mut self.reader).map_err(|err| {
+            LogFileErr {
+                kind: LogFileKind::ReadErr(err),
             }
-            Err(err) => panic!("123")
-        }    
+        })?;
+        let end_offset = self.get_pos()?;
+        let len = end_offset - offset;
+        Ok(Some((
+            entry,
+            LogFileIndex {
+                offset: offset,
+                len: len,
+            },
+        )))
+    }
+    fn get_pos(&mut self) -> Result<u64, LogFileErr> {
+        self.reader.stream_position().map_err(|err| LogFileErr {
+            kind: LogFileKind::Io(err),
+        })
     }
 }

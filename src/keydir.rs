@@ -1,11 +1,40 @@
+use crate::errors::{KeyDirErr, KeyDirKind};
+use crate::logfile::{LogFileIndex, LogFileIter};
 use std::collections::HashMap;
-use crate::logfile::LogFileIndex;
+use std::fs::File;
+use std::io::BufReader;
 
 pub struct KeyDir {
     pub index: HashMap<String, LogFileIndex>,
 }
 impl KeyDir {
-    pub fn get(&self, key: &str) -> &LogFileIndex {
-        self.index.get(key).unwrap()
+    pub fn new(file: &File) -> Result<KeyDir, KeyDirErr> {
+        let data_file = BufReader::new(file);
+        let mut keydir = KeyDir {
+            index: HashMap::new(),
+        };
+        index_recovery(&mut keydir, data_file)?;
+        Ok(keydir)
     }
+    pub fn get(&self, key: &str) -> Result<&LogFileIndex, KeyDirErr> {
+        self.index.get(key).ok_or_else(|| KeyDirErr {
+            kind: KeyDirKind::KeyNotFound,
+        })
+    }
+}
+
+pub fn index_recovery(keydir: &mut KeyDir, data_file: BufReader<&File>) -> Result<(), KeyDirErr> {
+    let iterator = LogFileIter { reader: data_file };
+    for logfile in iterator {
+        let logfile = logfile.map_err(|err| KeyDirErr {
+            kind: KeyDirKind::LogFile(err),
+        })?;
+        let entry = logfile.0;
+        let index = logfile.1;
+        if entry.value.is_none() {
+            keydir.index.remove(&entry.key);
+        }
+        keydir.index.insert(entry.key, index);
+    }
+    Ok(())
 }
