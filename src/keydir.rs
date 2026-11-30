@@ -2,7 +2,7 @@ use crate::errors::{KeyDirErr, KeyDirKind};
 use crate::logfile::{LogFileIndex, LogFileIter};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Seek};
 
 pub struct KeyDir {
     pub index: HashMap<String, LogFileIndex>,
@@ -33,8 +33,9 @@ pub fn index_recovery(keydir: &mut KeyDir, data_file: BufReader<&File>) -> Resul
         let index = logfile.1;
         if entry.value.is_none() {
             keydir.index.remove(&entry.key);
+        } else {
+            keydir.index.insert(entry.key, index);
         }
-        keydir.index.insert(entry.key, index);
     }
     Ok(())
 }

@@ -2,8 +2,8 @@ use crate::codec::Types;
 
 use crate::errors::{LogFileErr, LogFileKind};
 use std::fs::File;
-use std::io::BufReader;
 use std::io::Seek;
+use std::io::{BufReader, Read};
 use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(SchemaRead, SchemaWrite, Debug)]
@@ -32,20 +32,28 @@ impl<'a> Iterator for LogFileIter<'a> {
 impl<'a> LogFileIter<'a> {
     fn try_next(&mut self) -> Result<Option<(LogFileEntry, LogFileIndex)>, LogFileErr> {
         let offset = self.get_pos()?;
-        let entry = wincode::deserialize_from::<LogFileEntry>(&mut self.reader).map_err(|err| {
-            LogFileErr {
-                kind: LogFileKind::ReadErr(err),
+        self.reader
+            .seek(std::io::SeekFrom::Start(offset))
+            .map_err(|err| LogFileErr {
+                kind: LogFileKind::Io(err),
+            })?;
+        match wincode::deserialize_from::<LogFileEntry>(&mut self.reader) {
+            Ok(entry) => {
+                let end_offset = self.get_pos()?;
+                let len = end_offset - offset;
+                Ok(Some((entry, LogFileIndex { offset, len })))
             }
-        })?;
-        let end_offset = self.get_pos()?;
-        let len = end_offset - offset;
-        Ok(Some((
-            entry,
-            LogFileIndex {
-                offset: offset,
-                len: len,
+            Err(error) => match error {
+                wincode::ReadError::Io(read_io) => match read_io {
+                    wincode::io::ReadError::Io(io_error) => match io_error.kind() {
+                        std::io::ErrorKind::UnexpectedEof => Ok(None),
+                        _ => panic!("Ошибка десериализации файла данных: {}", io_error),
+                    },
+                    _ => Ok(None),
+                },
+                _ => panic!("Ошибка десериализации файла данных: {}", error),
             },
-        )))
+        }
     }
     fn get_pos(&mut self) -> Result<u64, LogFileErr> {
         self.reader.stream_position().map_err(|err| LogFileErr {

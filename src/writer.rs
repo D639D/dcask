@@ -2,7 +2,7 @@ use crate::codec::Types;
 use crate::errors::{WriterErr, WriterKind};
 use crate::keydir::KeyDir;
 use crate::logfile::{self, LogFileEntry};
-use std::io::Seek;
+use std::io::{Read, Seek};
 use std::{fs::File, io::Write};
 
 pub struct Writer {
@@ -35,6 +35,11 @@ impl Writer {
         let len = encoded.len() as u64;
         self.active_data_file
             .write_all(&encoded)
+            .map_err(|err| WriterErr {
+                kind: WriterKind::Io(err),
+            })?;
+        self.active_data_file
+            .seek(std::io::SeekFrom::End(0))
             .map_err(|err| WriterErr {
                 kind: WriterKind::Io(err),
             })?;

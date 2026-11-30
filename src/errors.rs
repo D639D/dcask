@@ -42,6 +42,8 @@ pub struct DCaskErr {
 
 #[derive(Debug)]
 pub enum DCaskKind {
+    Io(io::Error),
     KeyDirErr(KeyDirErr),
     WriterErr(WriterErr),
+    ReadErr(ReadError),
 }

@@ -1,5 +1,5 @@
 mod codec;
-mod errors;
+pub mod errors;
 mod keydir;
 mod logfile;
 mod writer;
@@ -48,8 +48,16 @@ impl DCask {
             .active_data_file
             .seek(std::io::SeekFrom::Start(offset as u64))
             .unwrap();
-        self.writer.active_data_file.read(&mut buf).unwrap();
-        let value: logfile::LogFileEntry = wincode::deserialize(&buf).unwrap();
+        self.writer
+            .active_data_file
+            .read(&mut buf)
+            .map_err(|err| errors::DCaskErr {
+                kind: errors::DCaskKind::Io(err),
+            })?;
+        let value: logfile::LogFileEntry =
+            wincode::deserialize(&buf).map_err(|err| errors::DCaskErr {
+                kind: errors::DCaskKind::ReadErr(err),
+            })?;
         Ok(value.value)
     }
 }
