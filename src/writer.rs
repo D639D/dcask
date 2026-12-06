@@ -8,9 +8,9 @@ use std::io::Seek;
 use std::path::{Path, PathBuf};
 use std::{fs::File, io::Write};
 
-const MAX_DATA_FILE_SIZE: u64 = 2 * 1024 * 1024 * 1024;
 pub type GenerationNumber = u64;
 
+#[derive(Debug)]
 pub struct Writer {
     pub generation: GenerationNumber,
     pub active_data_file_size: u64,
@@ -20,18 +20,24 @@ pub struct Writer {
 
 impl Writer {
     pub fn new(max_data_file_size: u64, dcask_directory: &Path) -> Writer {
+        println!("1. Начало создания Writer");
         let generation = list_generation(dcask_directory);
-        let gen_last = generation.last().unwrap();
+        println!("2. {:?}", &generation);
+        let active_generation = match generation.last(){
+           Some(generation) =>  *generation,
+           None => 0
+        };
+        println!("3. {:?}", &active_generation);
         let active_data_file = OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
-            .open(data_path(dcask_directory, gen_last))
+            .open(data_path(dcask_directory, &active_generation))
             .unwrap();
         let active_data_file_size = active_data_file.metadata().unwrap().len();
         Writer {
-            generation: *gen_last,
-            max_data_file_size: MAX_DATA_FILE_SIZE,
+            generation: active_generation,
+            max_data_file_size: max_data_file_size,
             active_data_file: active_data_file,
             active_data_file_size: active_data_file_size,
         }

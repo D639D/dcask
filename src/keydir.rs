@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
 
+#[derive(Debug)]
 pub struct KeyDir {
     pub index: HashMap<String, LogFileIndex>,
 }
