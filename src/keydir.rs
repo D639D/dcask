@@ -2,7 +2,7 @@ use crate::errors::{KeyDirErr, KeyDirKind};
 use crate::logfile::{LogFileIndex, LogFileIter};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufReader, Seek};
+use std::io::BufReader;
 
 pub struct KeyDir {
     pub index: HashMap<String, LogFileIndex>,
@@ -20,6 +20,9 @@ impl KeyDir {
         self.index.get(key).ok_or_else(|| KeyDirErr {
             kind: KeyDirKind::KeyNotFound,
         })
+    }
+    pub fn delete(&mut self, key: &str) {
+        self.index.remove(key);
     }
 }
 

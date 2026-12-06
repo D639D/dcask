@@ -4,4 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+rand = "0.10.4"
+tempfile = "3.27.0"
 wincode = { version = "0.6.3", features = ["derive"] }

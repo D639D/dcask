@@ -1,10 +1,9 @@
-mod codec;
 pub mod errors;
 mod keydir;
 mod logfile;
+pub mod utils;
 mod writer;
 
-use std::fs::OpenOptions;
 use std::io::{Read, Seek};
 
 pub struct DCask {
@@ -13,23 +12,20 @@ pub struct DCask {
 }
 
 impl DCask {
-    pub fn new(name: &str) -> Result<DCask, errors::DCaskErr> {
-        let file = OpenOptions::new()
-            .append(true)
-            .read(true)
-            .write(true)
-            .create(true)
-            .open(name)
-            .unwrap();
-        let keydir = keydir::KeyDir::new(&file).map_err(|err| errors::DCaskErr {
-            kind: errors::DCaskKind::KeyDirErr(err),
-        })?;
-        let writer = writer::Writer {
-            active_data_file: file,
-        };
-        Ok(DCask { writer, keydir })
-    }
-    pub fn set<T: codec::ToType>(&mut self, key: &str, value: T) -> Result<(), errors::DCaskErr> {
+    //pub fn new(name: &str) -> Result<DCask, errors::DCaskErr> {
+
+    //let keydir = keydir::KeyDir::new(&file).map_err(|err| errors::DCaskErr {
+    //       kind: errors::DCaskKind::KeyDirErr(err),
+    //  })?;
+    // let writer = writer::Writer {
+    //   active_data_file: file,
+    // };
+    //Ok(DCask {
+    //  writer,
+    //keydir,
+    //})
+    //}
+    pub fn set<T: utils::ToType>(&mut self, key: &str, value: T) -> Result<(), errors::DCaskErr> {
         self.writer
             .set(key, value.to_type(), &mut self.keydir)
             .map_err(|err| errors::DCaskErr {
@@ -37,7 +33,7 @@ impl DCask {
             })?;
         Ok(())
     }
-    pub fn get(&mut self, key: &str) -> Result<Option<codec::Types>, errors::DCaskErr> {
+    pub fn get(&mut self, key: &str) -> Result<Option<utils::Types>, errors::DCaskErr> {
         let index = self.keydir.get(key).map_err(|err| errors::DCaskErr {
             kind: errors::DCaskKind::KeyDirErr(err),
         })?;
@@ -59,5 +55,23 @@ impl DCask {
                 kind: errors::DCaskKind::ReadErr(err),
             })?;
         Ok(value.value)
+    }
+    pub fn delete(&mut self, key: &str) -> Result<(), errors::DCaskErr> {
+        self.writer
+            .delete(key, &mut self.keydir)
+            .map_err(|err| errors::DCaskErr {
+                kind: errors::DCaskKind::WriterErr(err),
+            })?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use rand::RngExt;
+
+    #[test]
+    fn test_set() {
+        let name = format!("{:5}", rand::rng().random_range(0..9999));
     }
 }

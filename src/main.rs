@@ -1,8 +1,7 @@
 use dcask::DCask;
 use dcask::errors;
+use dcask::utils::create_data_file;
 fn main() -> Result<(), errors::DCaskErr> {
-    let mut db = DCask::new("name").unwrap();
-    db.set("key", 1)?;
-    db.set("key2", 2)?;
+    create_data_file(2);
     Ok(())
 }

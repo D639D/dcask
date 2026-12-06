@@ -1,9 +1,9 @@
-use crate::codec::Types;
+use crate::utils::Types;
 
 use crate::errors::{LogFileErr, LogFileKind};
 use std::fs::File;
+use std::io::BufReader;
 use std::io::Seek;
-use std::io::{BufReader, Read};
 use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(SchemaRead, SchemaWrite, Debug)]
