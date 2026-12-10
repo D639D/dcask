@@ -1,9 +1,11 @@
+use crate::GenerationNumber;
 use crate::utils::Types;
 
 use crate::errors::{LogFileErr, LogFileKind};
 use std::fs::File;
 use std::io::BufReader;
 use std::io::Seek;
+use std::path::PathBuf;
 use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(SchemaRead, SchemaWrite, Debug)]
@@ -16,12 +18,23 @@ pub struct LogFileIndex {
     pub offset: u64,
     pub len: u64,
 }
-
-pub struct LogFileIter<'a> {
-    pub reader: BufReader<&'a File>,
+#[derive(Debug)]
+pub struct LogFileIter {
+    pub logpath: PathBuf,
+    pub reader: BufReader<File>,
 }
 
-impl<'a> Iterator for LogFileIter<'a> {
+impl LogFileIter {
+    pub fn new(logpath: PathBuf) -> Self {
+        let reader = BufReader::new(File::open(&logpath).unwrap());
+        LogFileIter {
+            logpath: logpath,
+            reader: reader
+        }
+    }
+}
+
+impl Iterator for LogFileIter {
     type Item = Result<(LogFileEntry, LogFileIndex), LogFileErr>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -29,7 +42,7 @@ impl<'a> Iterator for LogFileIter<'a> {
     }
 }
 
-impl<'a> LogFileIter<'a> {
+impl LogFileIter {
     fn try_next(&mut self) -> Result<Option<(LogFileEntry, LogFileIndex)>, LogFileErr> {
         let offset = self.get_pos()?;
         self.reader

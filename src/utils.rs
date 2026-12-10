@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::writer::GenerationNumber;
+use crate::GenerationNumber;
 use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(SchemaRead, SchemaWrite, Debug)]

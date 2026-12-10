@@ -11,13 +11,16 @@ pub struct DCask {
     pub keydir: keydir::KeyDir,
     pub directory: PathBuf
 }
-const MAX_DATA_FILE_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+
+pub type GenerationNumber = u64;
+const MAX_DATA_FILE_SIZE: u64 = 2 * 100;
 impl DCask {
     pub fn new() -> Result<DCask, errors::DCaskErr> {
         let path = Path::new("dcask/");
         fs::create_dir_all(path).unwrap();
         let writer = writer::Writer::new(MAX_DATA_FILE_SIZE, path);
-        let keydir = keydir::KeyDir::new(&writer.active_data_file).map_err(|err| errors::DCaskErr {
+        let file_path = utils::data_path(path, &writer.generation);
+        let keydir = keydir::KeyDir::new(&file_path).map_err(|err| errors::DCaskErr {
                     kind: errors::DCaskKind::KeyDirErr(err),
                 })?;
         let path = path.to_path_buf();
@@ -62,15 +65,5 @@ impl DCask {
                 kind: errors::DCaskKind::WriterErr(err),
             })?;
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use rand::RngExt;
-
-    #[test]
-    fn test_set() {
-        let name = format!("{:5}", rand::rng().random_range(0..9999));
     }
 }
