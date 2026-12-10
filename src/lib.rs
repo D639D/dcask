@@ -35,11 +35,15 @@ impl DCask {
         Ok(dcask)
     }
     pub fn set<T: utils::ToType>(&mut self, key: &str, value: T) -> Result<(), errors::DCaskErr> {
-        self.writer
+        let new_keydir = self
+            .writer
             .set(key, value.to_type(), &mut self.keydir)
             .map_err(|err| errors::DCaskErr {
                 kind: errors::DCaskKind::WriterErr(err),
             })?;
+        if let Some(v) = new_keydir {
+            self.keydir = v
+        }
         Ok(())
     }
     pub fn get(&mut self, key: &str) -> Result<Option<utils::Types>, errors::DCaskErr> {
@@ -188,6 +192,10 @@ mod test {
             db.set("key", 1).unwrap();
             db.set("key2", 2).unwrap();
             db.delete("key1").unwrap();
+            let result = db.get("key2").unwrap();
+            if let Some(Types::Int(v)) = result {
+                assert_eq!(v, 2)
+            }
         }
         let mut db = DCask::new().unwrap();
         let result = db.get("key2").unwrap();

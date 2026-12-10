@@ -51,19 +51,24 @@ impl Writer {
             dcask_path: dcask_path,
         })
     }
-    pub fn set(&mut self, key: &str, value: Types, keydir: &mut KeyDir) -> Result<(), WriterErr> {
+    pub fn set(
+        &mut self,
+        key: &str,
+        value: Types,
+        keydir: &mut KeyDir,
+    ) -> Result<Option<KeyDir>, WriterErr> {
         let log_file_entry = LogFileEntry {
             key: key.to_string(),
             value: Some(value),
         };
-        let log_file_index = self.write_to_active_data_file(log_file_entry)?;
+        let (log_file_index, new_keydir) = self.write_to_active_data_file(log_file_entry)?;
         keydir.index.insert(key.to_string(), log_file_index);
-        Ok(())
+        Ok(new_keydir)
     }
     fn write_to_active_data_file(
         &mut self,
         logfile: LogFileEntry,
-    ) -> Result<logfile::LogFileIndex, WriterErr> {
+    ) -> Result<(logfile::LogFileIndex, Option<KeyDir>), WriterErr> {
         self.active_data_file
             .seek(std::io::SeekFrom::End(0))
             .map_err(|err| WriterErr {
@@ -88,10 +93,12 @@ impl Writer {
                 kind: WriterKind::Io(err),
             })?;
         self.active_data_file_size += len;
-        if self.active_data_file_size > self.max_data_file_size {
+        let keydir = if self.active_data_file_size > self.max_data_file_size {
             self.generation += 1;
-            self.merge_data_file()?;
-        }
+            Some(self.merge_data_file()?)
+        } else {
+            None
+        };
 
         self.active_data_file
             .seek(std::io::SeekFrom::End(0))
@@ -99,7 +106,7 @@ impl Writer {
                 kind: WriterKind::Io(err),
             })?;
 
-        Ok(logfile::LogFileIndex { offset, len })
+        Ok((logfile::LogFileIndex { offset, len }, keydir))
     }
     pub fn delete(&mut self, key: &str, keydir: &mut KeyDir) -> Result<(), WriterErr> {
         let log_file_entry = LogFileEntry {
@@ -110,7 +117,7 @@ impl Writer {
         keydir.delete(key);
         Ok(())
     }
-    pub fn merge_data_file(&mut self) -> Result<(), WriterErr> {
+    pub fn merge_data_file(&mut self) -> Result<KeyDir, WriterErr> {
         let list_generations = list_generation(&self.dcask_path).map_err(|err| WriterErr {
             kind: WriterKind::Utils(err),
         })?;
@@ -190,6 +197,6 @@ impl Writer {
             kind: WriterKind::Io(err),
         })?;
         self.active_data_file = file;
-        Ok(())
+        Ok(keydir)
     }
 }
