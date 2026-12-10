@@ -1,4 +1,3 @@
-use crate::GenerationNumber;
 use crate::utils::Types;
 
 use crate::errors::{LogFileErr, LogFileKind};
@@ -20,17 +19,19 @@ pub struct LogFileIndex {
 }
 #[derive(Debug)]
 pub struct LogFileIter {
-    pub logpath: PathBuf,
+    pub _logpath: PathBuf,
     pub reader: BufReader<File>,
 }
 
 impl LogFileIter {
-    pub fn new(logpath: PathBuf) -> Self {
-        let reader = BufReader::new(File::open(&logpath).unwrap());
-        LogFileIter {
-            logpath: logpath,
-            reader: reader
-        }
+    pub fn new(logpath: PathBuf) -> Result<LogFileIter, LogFileErr> {
+        let reader = BufReader::new(File::open(&logpath).map_err(|err| LogFileErr {
+            kind: LogFileKind::Io(err),
+        })?);
+        Ok(LogFileIter {
+            _logpath: logpath,
+            reader: reader,
+        })
     }
 }
 

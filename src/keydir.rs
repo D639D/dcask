@@ -27,10 +27,12 @@ impl KeyDir {
 }
 
 pub fn index_recovery(keydir: &mut KeyDir, logpath: PathBuf) -> Result<(), KeyDirErr> {
-    let iterator = LogFileIter::new(logpath);
+    let iterator = LogFileIter::new(logpath).map_err(|err| KeyDirErr {
+        kind: KeyDirKind::LogFileErr(err),
+    })?;
     for logfile in iterator {
         let logfile = logfile.map_err(|err| KeyDirErr {
-            kind: KeyDirKind::LogFile(err),
+            kind: KeyDirKind::LogFileErr(err),
         })?;
         let entry = logfile.0;
         let index = logfile.1;

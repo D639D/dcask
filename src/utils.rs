@@ -4,6 +4,7 @@ use std::{
 };
 
 use crate::GenerationNumber;
+use crate::errors::{UtilsErr, UtilsKind};
 use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(SchemaRead, SchemaWrite, Debug)]
@@ -39,24 +40,46 @@ impl ToType for String {
     }
 }
 
+impl ToType for &str {
+    fn to_type(self) -> Types {
+        let text = self.to_string();
+        Types::Text(text)
+    }
+}
+
 pub fn data_path(dcask: &Path, generation: &GenerationNumber) -> PathBuf {
     dcask.join(format!("{}_dcask.dat", generation))
 }
 
-pub fn parse_generation_number(path: PathBuf) -> GenerationNumber {
-    let file_name = path.file_name().unwrap().to_string_lossy();
-    let generation = file_name.split("_").next().unwrap();
-    let generation: GenerationNumber = generation.parse().unwrap();
-    generation
+pub fn parse_generation_number(path: PathBuf) -> Result<GenerationNumber, UtilsErr> {
+    let file_name = path
+        .file_name()
+        .ok_or(UtilsErr {
+            kind: UtilsKind::FileNotFound,
+        })?
+        .to_string_lossy();
+    let generation = file_name.split("_").next().ok_or(UtilsErr {
+        kind: UtilsKind::FileNotFound,
+    })?;
+    let generation: GenerationNumber = generation.parse().map_err(|err| UtilsErr {
+        kind: UtilsKind::Parse(err),
+    })?;
+    Ok(generation)
 }
 
-pub fn list_generation(dcask_dir: &Path) -> Vec<u64> {
+pub fn list_generation(dcask_dir: &Path) -> Result<Vec<u64>, UtilsErr> {
     let mut list_gen: Vec<GenerationNumber> = Vec::new();
-    let entries = fs::read_dir(dcask_dir).unwrap();
+    let entries = fs::read_dir(dcask_dir).map_err(|err| UtilsErr {
+        kind: UtilsKind::Io(err),
+    })?;
     for entry in entries {
-        let entry = entry.unwrap().path();
-        let gen_num: GenerationNumber = parse_generation_number(entry);
+        let entry = entry
+            .map_err(|err| UtilsErr {
+                kind: UtilsKind::Io(err),
+            })?
+            .path();
+        let gen_num: GenerationNumber = parse_generation_number(entry)?;
         list_gen.push(gen_num);
     }
-    list_gen
+    Ok(list_gen)
 }

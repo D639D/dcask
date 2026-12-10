@@ -1,4 +1,4 @@
-use std::io;
+use std::{io, num::ParseIntError};
 
 use wincode::{ReadError, WriteError};
 
@@ -20,7 +20,7 @@ pub struct KeyDirErr {
 #[derive(Debug)]
 pub enum KeyDirKind {
     Io(io::Error),
-    LogFile(LogFileErr),
+    LogFileErr(LogFileErr),
     KeyNotFound,
 }
 
@@ -33,6 +33,9 @@ pub struct WriterErr {
 pub enum WriterKind {
     Io(io::Error),
     WriteErr(WriteError),
+    KeyDirErr(KeyDirErr),
+    LogFileErr(LogFileErr),
+    Utils(UtilsErr),
 }
 
 #[derive(Debug)]
@@ -46,4 +49,16 @@ pub enum DCaskKind {
     KeyDirErr(KeyDirErr),
     WriterErr(WriterErr),
     ReadErr(ReadError),
+}
+
+#[derive(Debug)]
+pub enum UtilsKind {
+    Io(io::Error),
+    Parse(ParseIntError),
+    FileNotFound,
+}
+
+#[derive(Debug)]
+pub struct UtilsErr {
+    pub kind: UtilsKind,
 }
